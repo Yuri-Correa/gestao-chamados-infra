@@ -1,0 +1,59 @@
+# Orquestração local — requer repositórios irmãos clonados:
+#   ../gestao-chamados-api
+#   ../gestao-chamados-web
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gestao_chamados
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gestao_chamados"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ../gestao-chamados-api
+      dockerfile: Dockerfile
+    environment:
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=gestao_chamados;Username=postgres;Password=postgres
+      ASPNETCORE_URLS: http://+:5000
+      Jwt__Key: gestao-chamados-dev-key-min-32-chars!!
+      Jwt__Issuer: GestaoChamados
+      Jwt__Audience: GestaoChamados
+      App__ResetPasswordBaseUrl: http://127.0.0.1:8080/reset-password
+      Smtp__Host: ""
+      Smtp__Port: "587"
+      Smtp__From: noreply@demo.local
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    volumes:
+      - uploads:/app/uploads
+
+  web:
+    build:
+      context: ../gestao-chamados-web
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  uploads:
